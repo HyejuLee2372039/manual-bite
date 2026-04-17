@@ -1,0 +1,39 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
+  --color-minion-yellow: #FCE029;
+  --color-minion-blue: #0073CF;
+  --color-minion-dark: #333333;
+  --color-minion-light: #F9F9F9;
+}
+
+@layer base {
+  body {
+    @apply bg-minion-light text-minion-dark font-sans antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-sans font-extrabold tracking-tight;
+  }
+}
+
+.minion-card {
+  @apply bg-white rounded-[1.5rem] border-4 border-minion-dark shadow-[6px_6px_0px_0px_rgba(51,51,51,1)] transition-all hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none;
+}
+
+.minion-button-yellow {
+  @apply bg-minion-yellow text-minion-dark font-extrabold py-3 px-8 rounded-full border-4 border-minion-dark shadow-[4px_4px_0px_0px_rgba(51,51,51,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all uppercase text-sm;
+}
+
+.minion-button-blue {
+  @apply bg-minion-blue text-white font-extrabold py-3 px-8 rounded-full border-4 border-minion-dark shadow-[4px_4px_0px_0px_rgba(51,51,51,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all uppercase text-sm;
+}
+
+.minion-input {
+  @apply w-full p-4 bg-white border-4 border-minion-dark rounded-2xl outline-none focus:ring-4 focus:ring-minion-yellow transition-all font-bold text-lg;
+}
+
+.minion-badge {
+  @apply px-3 py-1 bg-minion-yellow border-2 border-minion-dark rounded-full text-[10px] font-black uppercase;
+}

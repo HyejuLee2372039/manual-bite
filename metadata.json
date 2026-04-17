@@ -1,0 +1,5 @@
+{
+  "name": "카공메이트",
+  "description": "미니언즈와 함께하는 스마트한 카공 카페 찾기 서비스",
+  "requestFramePermissions": ["geolocation"]
+}

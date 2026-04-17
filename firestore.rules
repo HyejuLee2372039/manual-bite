@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: cafes
+    // Fields: name, address, location, avgNoise, avgOutlets, avgSeats, avgWifi, avgStayTime, studyScore, reviewCount
+    //
+    // Collection: reviews
+    // Fields: userId, cafeId, noise, outlets, seats, wifi, stayTime, timestamp
+    //
+    // Collection: users
+    // Fields: displayName, email, studyStyle, contributionCount
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    // Cafe Rules
+    match /cafes/{cafeId} {
+      allow read: if true; // Publicly readable
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated(); // Anyone can update averages (simplified for MVP)
+    }
+
+    // Review Rules
+    match /reviews/{reviewId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isDocOwner();
+    }
+
+    // User Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+  }
+}

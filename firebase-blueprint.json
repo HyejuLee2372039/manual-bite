@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "Cafe": {
+      "title": "Cafe",
+      "description": "A cafe with study-related environment information.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the cafe." },
+        "address": { "type": "string", "description": "Physical address." },
+        "location": { "type": "object", "description": "Geographic coordinates." },
+        "avgNoise": { "type": "number", "description": "Average noise level (1-3)." },
+        "avgOutlets": { "type": "number", "description": "Average outlet availability (1-3)." },
+        "avgSeats": { "type": "number", "description": "Average seat comfort (1-3)." },
+        "avgWifi": { "type": "number", "description": "Average wifi speed (1-3)." },
+        "avgStayTime": { "type": "number", "description": "Average stay time (1-3)." },
+        "avgDessert": { "type": "number", "description": "Average dessert rating (1-3)." },
+        "avgDrink": { "type": "number", "description": "Average drink rating (1-3)." },
+        "notes": { "type": "string", "description": "User's recommendation reason or notes." },
+        "aiSummary": { "type": "string", "description": "AI-generated one-line summary based on reviews." },
+        "studyScore": { "type": "number", "description": "Overall study suitability score (0-100)." },
+        "reviewCount": { "type": "integer", "description": "Number of reviews." }
+      },
+      "required": ["name", "location"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User-submitted environment data for a cafe.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "ID of the user who submitted." },
+        "cafeId": { "type": "string", "description": "ID of the cafe." },
+        "noise": { "type": "integer", "description": "Noise level (1: Quiet, 2: Moderate, 3: Noisy)." },
+        "outlets": { "type": "integer", "description": "Outlet availability (1: Few, 2: Some, 3: Many)." },
+        "seats": { "type": "integer", "description": "Seat comfort (1: Bad, 2: Good, 3: Excellent)." },
+        "wifi": { "type": "integer", "description": "Wifi speed (1: Slow, 2: Moderate, 3: Fast)." },
+        "stayTime": { "type": "integer", "description": "Stay time (1: Short, 2: Moderate, 3: Long)." },
+        "dessert": { "type": "integer", "description": "Dessert rating (1: Bad, 2: Good, 3: Excellent)." },
+        "drink": { "type": "integer", "description": "Drink rating (1: Bad, 2: Good, 3: Excellent)." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the review was submitted." }
+      },
+      "required": ["userId", "cafeId", "noise", "outlets", "seats", "wifi", "stayTime"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile and preferences.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "description": "User's display name." },
+        "email": { "type": "string", "description": "User's email." },
+        "studyStyle": { "type": "string", "description": "Preferred study environment." },
+        "contributionCount": { "type": "integer", "description": "Number of reviews submitted." }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/cafes/{cafeId}": { "schema": "Cafe", "description": "Cafe documents." },
+    "/reviews/{reviewId}": { "schema": "Review", "description": "Review documents." },
+    "/users/{userId}": { "schema": "User", "description": "User profile documents." }
+  }
+}
