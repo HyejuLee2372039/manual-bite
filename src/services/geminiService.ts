@@ -7,6 +7,13 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function searchCafesWithMaps(query: string, location?: { lat: number, lng: number }) {
   console.log("AI Search initiated for:", query);
+  
+  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === "") {
+    console.error("CRITICAL: GEMINI_API_KEY is missing in this build!");
+    return { cafes: [], narrative: "비상!! 바나나 키(API Key)가 설정되지 않았어! Vercel 설정을 확인해줘! (KE POOPAYE!)" };
+  }
+
+  // 1st Attempt: With Google Maps Tool
   try {
     const locationContext = (location && typeof location.lat === 'number') 
       ? `Search near latitude ${location.lat}, longitude ${location.lng}.` 
@@ -38,22 +45,32 @@ export async function searchCafesWithMaps(query: string, location?: { lat: numbe
     });
 
     const text = response.text;
-    console.log("AI Raw response length:", text?.length);
-    
     if (!text) throw new Error("AI response was empty.");
+    return JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] || text);
 
-    // Robust JSON extractions
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    const jsonToParse = jsonMatch ? jsonMatch[0] : text;
-    
-    return JSON.parse(jsonToParse);
   } catch (error: any) {
-    console.error("SDK Gemini Search Error:", error);
-    // If it's the SDK itself failing (e.g. auth/key), log it clearly
-    if (error.message?.includes("API key")) {
-      console.warn("API KEY ISSUE DETECTED");
+    console.warn("Maps tool failed, attempting baseline generation...", error);
+    
+    // 2nd Attempt: Baseline Fallback (WITHOUT Google Maps tool)
+    // Sometimes personal API keys lack the necessary permissions for the Maps tool
+    try {
+      const fallbackResponse = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: `I need a list of cafes for the query: "${query}". I am near Seoul. 
+        Provide 3-5 famous cafes in this format: 
+        { "cafes": [...same structure as before...], "narrative": "Maps tool failed, so here is what I know!" }
+        Return JSON.`,
+        config: { responseMimeType: "application/json" }
+      });
+      return JSON.parse(fallbackResponse.text);
+    } catch (fallbackError: any) {
+      console.error("CRITICAL: Both attempts failed.", fallbackError);
+      return { 
+        cafes: [], 
+        narrative: `바나나!! 오류 발생: ${fallbackError.message || "Unknown error"}. 
+        API 키가 유효한지, 혹은 할당량이 끝났는지 확인해봐!` 
+      };
     }
-    return { cafes: [], narrative: "바나나!! 오류가 발생했어! 나중에 다시 해봐! (POOPAYE!)" };
   }
 }
 
