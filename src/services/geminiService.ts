@@ -6,71 +6,36 @@ console.log("Gemini Service initialized. Version: 1.0.2");
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function searchCafesWithMaps(query: string, location?: { lat: number, lng: number }) {
-  console.log("AI Search initiated for:", query);
+  console.log("AI Search (Backend Proxy) initiated for:", query);
   
-  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === "") {
-    console.error("CRITICAL: GEMINI_API_KEY is missing in this build!");
-    return { cafes: [], narrative: "비상!! 바나나 키(API Key)가 설정되지 않았어! Vercel 설정을 확인해줘! (KE POOPAYE!)" };
-  }
-
-  // 1st Attempt: With Google Maps Tool
   try {
     const locationContext = (location && typeof location.lat === 'number') 
       ? `Search near latitude ${location.lat}, longitude ${location.lng}.` 
       : "Search in Seoul area.";
 
-    const prompt = `Search for cafes based on this query: "${query}". 
-    ${locationContext}
-    Provide top 5 cafes in JSON format:
-    {
-      "cafes": [
-        {
-          "name": "Cafe Name",
-          "address": "Full Address",
-          "aiSummary": "One line summary",
-          "estimatedScores": { "noise": 1-3, "dessert": 1-3, "drink": 1-3, "outlets": 1-3, "seats": 1-3 }
-        }
-      ],
-      "narrative": "A funny Minion style comment about these results."
-    }
-    Return ONLY valid JSON.`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: prompt,
-      config: {
-        tools: [{ googleMaps: {} }],
-        responseMimeType: "application/json"
-      }
+    const response = await fetch("/api/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, locationContext })
     });
 
-    const text = response.text;
-    if (!text) throw new Error("AI response was empty.");
-    return JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] || text);
-
-  } catch (error: any) {
-    console.warn("Maps tool failed, attempting baseline generation...", error);
-    
-    // 2nd Attempt: Baseline Fallback (WITHOUT Google Maps tool)
-    // Sometimes personal API keys lack the necessary permissions for the Maps tool
-    try {
-      const fallbackResponse = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: `I need a list of cafes for the query: "${query}". I am near Seoul. 
-        Provide 3-5 famous cafes in this format: 
-        { "cafes": [...same structure as before...], "narrative": "Maps tool failed, so here is what I know!" }
-        Return JSON.`,
-        config: { responseMimeType: "application/json" }
-      });
-      return JSON.parse(fallbackResponse.text);
-    } catch (fallbackError: any) {
-      console.error("CRITICAL: Both attempts failed.", fallbackError);
-      return { 
-        cafes: [], 
-        narrative: `바나나!! 오류 발생: ${fallbackError.message || "Unknown error"}. 
-        API 키가 유효한지, 혹은 할당량이 끝났는지 확인해봐!` 
-      };
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error || "Server failed");
     }
+
+    return await response.json();
+  } catch (error: any) {
+    console.error("Backend Proxy Error:", error);
+    let errorMsg = "바나나!! 서버 오류가 발생했어!";
+    
+    if (error.message?.includes("429")) {
+      errorMsg = "바나나!! 할당량이 부족해! 잠시 후에 다시 해줘. (Quota Exceeded)";
+    } else if (error.message?.includes("403")) {
+      errorMsg = "비상!! 권한 설정에 문제가 있어! Vercel 설정을 체크해줘. (Auth Error)";
+    }
+
+    return { cafes: [], narrative: errorMsg };
   }
 }
 
