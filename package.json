@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "start": "node server.ts",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "sync:push": "powershell -ExecutionPolicy Bypass -File scripts/sync-and-push.ps1"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",
