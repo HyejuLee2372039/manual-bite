@@ -1,12 +1,7 @@
-import { useState, useEffect } from 'react';
-import { collection, onSnapshot, query, orderBy, limit, addDoc, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
-import { Cafe, UserProfile } from '../types';
-import { Search, SlidersHorizontal, Plus, Star, MapPin, Volume2, Battery, Users, Wifi, Clock, Sparkles, Cake, Coffee as CoffeeIcon, Map as MapIcon, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
-import { searchCafesWithMaps } from '../services/geminiService';
-import ReactMarkdown from 'react-markdown';
+import { useRef, useState } from 'react';
+import { UserProfile } from '../types';
+import { motion } from 'motion/react';
+import { AlertTriangle, Camera, CheckCircle2, FileText, FileUp, Image, Layers, ListChecks, Scan, ShieldAlert, Sparkles } from 'lucide-react';
 import { Logo } from '../components/Logo';
 
 interface HomeProps {
@@ -14,102 +9,140 @@ interface HomeProps {
 }
 
 export default function Home({ user }: HomeProps) {
-  const [cafes, setCafes] = useState<Cafe[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [aiResult, setAiResult] = useState<{ cafes: any[], narrative: string } | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [addingCafe, setAddingCafe] = useState<string | null>(null);
-  const [location, setLocation] = useState<{ lat: number, lng: number } | null>(null);
-  const [showLocationPrompt, setShowLocationPrompt] = useState(false);
-
-  useEffect(() => {
-    const q = query(collection(db, 'cafes'), orderBy('studyScore', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const cafeList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Cafe));
-      setCafes(cafeList);
-    });
-
-    // Check location permission
-    if ("geolocation" in navigator) {
-      navigator.permissions.query({ name: 'geolocation' as PermissionName }).then(status => {
-        if (status.state === 'prompt') {
-          setShowLocationPrompt(true);
-        } else if (status.state === 'granted') {
-          requestLocation();
-        }
-      });
-    }
-
-    return () => unsubscribe();
-  }, []);
-
-  const requestLocation = () => {
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          });
-          setShowLocationPrompt(false);
-        },
-        (error) => {
-          console.error("Location error:", error);
-          setShowLocationPrompt(false);
-        }
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [scanMode, setScanMode] = useState<'idle' | 'scanning' | 'extracting'>('idle');
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<{
+    productName: string;
+    summary: string;
+    checklist: string[];
+    warnings: string[];
+    template: string;
+    visualHints: string[];
+    specs: string[];
+    specsDetailed: string[];
+    usage: string[];
+    maintenance: string[];
+    troubleshooting: string[];
+    detailedNotes: string[];
+    circuitType: string;
+    circuitSummary: string;
+    circuitHowItWorks: string[];
+  } | null>(null);
+  const renderCircuitPreview = (type?: string) => {
+    const normalized = (type || '').toLowerCase();
+    if (normalized.includes('voltage')) {
+      return (
+        <svg viewBox="0 0 200 120" className="w-full h-28">
+          <rect x="10" y="10" width="180" height="100" rx="12" fill="#fff" stroke="#2b0f18" strokeWidth="4" />
+          <line x1="30" y1="30" x2="170" y2="30" stroke="#ff6f85" strokeWidth="4" />
+          <rect x="60" y="40" width="16" height="30" rx="3" fill="#ff9aa6" stroke="#2b0f18" strokeWidth="3" />
+          <rect x="124" y="40" width="16" height="30" rx="3" fill="#ff9aa6" stroke="#2b0f18" strokeWidth="3" />
+          <circle cx="100" cy="85" r="6" fill="#2b0f18" />
+          <text x="92" y="104" fontSize="10" fill="#2b0f18">Vout</text>
+        </svg>
       );
     }
+    if (normalized.includes('op-amp')) {
+      return (
+        <svg viewBox="0 0 200 120" className="w-full h-28">
+          <rect x="10" y="10" width="180" height="100" rx="12" fill="#fff" stroke="#2b0f18" strokeWidth="4" />
+          <polygon points="70,30 150,60 70,90" fill="#ff9aa6" stroke="#2b0f18" strokeWidth="4" />
+          <text x="60" y="55" fontSize="12" fill="#2b0f18">+</text>
+          <text x="60" y="80" fontSize="12" fill="#2b0f18">-</text>
+          <line x1="30" y1="55" x2="70" y2="55" stroke="#ff6f85" strokeWidth="4" />
+          <line x1="30" y1="80" x2="70" y2="80" stroke="#ff6f85" strokeWidth="4" />
+          <line x1="150" y1="60" x2="170" y2="60" stroke="#ff6f85" strokeWidth="4" />
+        </svg>
+      );
+    }
+    if (normalized.includes('led')) {
+      return (
+        <svg viewBox="0 0 200 120" className="w-full h-28">
+          <rect x="10" y="10" width="180" height="100" rx="12" fill="#fff" stroke="#2b0f18" strokeWidth="4" />
+          <line x1="30" y1="60" x2="80" y2="60" stroke="#ff6f85" strokeWidth="4" />
+          <polygon points="80,45 80,75 120,60" fill="#ff9aa6" stroke="#2b0f18" strokeWidth="3" />
+          <line x1="120" y1="60" x2="160" y2="60" stroke="#ff6f85" strokeWidth="4" />
+          <text x="85" y="95" fontSize="10" fill="#2b0f18">LED</text>
+        </svg>
+      );
+    }
+    return (
+      <svg viewBox="0 0 200 120" className="w-full h-28">
+        <rect x="10" y="10" width="180" height="100" rx="12" fill="#fff" stroke="#2b0f18" strokeWidth="4" />
+        <rect x="50" y="40" width="100" height="40" rx="8" fill="#ff9aa6" stroke="#2b0f18" strokeWidth="4" />
+        <text x="70" y="66" fontSize="12" fill="#2b0f18">Circuit</text>
+      </svg>
+    );
   };
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleAiSearch = async () => {
-    if (!searchQuery.trim()) return;
-    setAiLoading(true);
-    setAiResult(null);
+  const analyzeManual = async (file: File, dataUrl: string) => {
+    setAnalysisLoading(true);
+    setAnalysisError(null);
     try {
-      const result = await searchCafesWithMaps(searchQuery, location || undefined);
-      setAiResult(result);
-    } catch (error) {
-      console.error(error);
+      const response = await fetch('/api/manual-bite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType: file.type,
+          dataUrl,
+        }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Manual Bite 분석 실패');
+      }
+
+      const result = await response.json();
+      setAnalysis(result);
+      setScanMode('idle');
+    } catch (error: any) {
+      setAnalysisError(error.message || '분석 중 오류가 발생했어요');
     } finally {
-      setAiLoading(false);
+      setAnalysisLoading(false);
     }
   };
 
-  const quickAddCafe = async (liveCafe: any) => {
-    if (!user) return;
-    setAddingCafe(liveCafe.name);
-    try {
-      const newCafe = {
-        name: liveCafe.name,
-        address: liveCafe.address,
-        location: { lat: 37.5665, lng: 126.9780 }, // Default Seoul
-        avgNoise: liveCafe.estimatedScores.noise,
-        avgOutlets: liveCafe.estimatedScores.outlets,
-        avgSeats: liveCafe.estimatedScores.seats,
-        avgWifi: 2,
-        avgStayTime: 2,
-        avgDessert: liveCafe.estimatedScores.dessert,
-        avgDrink: liveCafe.estimatedScores.drink,
-        studyScore: Math.round((liveCafe.estimatedScores.noise + liveCafe.estimatedScores.outlets + liveCafe.estimatedScores.seats + 2 + 2) / 5 * 33.3),
-        reviewCount: 0,
-        aiSummary: liveCafe.aiSummary,
-        createdBy: user.uid,
-      };
-      await addDoc(collection(db, 'cafes'), newCafe);
-      // Remove from live results after adding
-      setAiResult(prev => prev ? { ...prev, cafes: prev.cafes.filter(c => c.name !== liveCafe.name) } : null);
-    } catch (error) {
-      console.error("Error quick adding cafe", error);
-    } finally {
-      setAddingCafe(null);
+  const handleFilePick = (file: File | null) => {
+    if (!file) return;
+    setSelectedFile(file);
+    setScanMode('extracting');
+    setAnalysis(null);
+    if (file.type.startsWith('image/')) {
+      const preview = URL.createObjectURL(file);
+      setPreviewUrl(preview);
+    } else {
+      setPreviewUrl(null);
     }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        analyzeManual(file, reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
-  const filteredCafes = cafes.filter(cafe => {
-    const matchesSearch = cafe.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         cafe.address.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSearch;
-  });
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    handleFilePick(file);
+  };
+
+  const resetUpload = () => {
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setScanMode('idle');
+    setAnalysis(null);
+    setAnalysisError(null);
+  };
 
   return (
     <motion.div 
@@ -118,248 +151,353 @@ export default function Home({ user }: HomeProps) {
       exit={{ opacity: 0, y: -20 }}
       className="max-w-6xl mx-auto px-4 pb-20"
     >
-      <AnimatePresence>
-        {showLocationPrompt && (
+      <header className="py-16 space-y-10">
+        <div className="flex flex-col items-center text-center gap-6">
           <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-minion-dark/50 backdrop-blur-md"
+            animate={{ rotate: [0, 8, -8, 0] }}
+            transition={{ repeat: Infinity, duration: 5 }}
+            className="mx-auto flex items-center justify-center"
           >
-            <div className="minion-card max-w-sm w-full p-8 text-center space-y-6">
-              <div className="w-20 h-20 bg-minion-yellow rounded-full border-4 border-minion-dark mx-auto flex items-center justify-center shadow-[4px_4px_0px_0px_rgba(51,51,51,1)]">
-                <MapPin className="w-10 h-10 text-minion-dark" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-2xl font-black text-minion-dark uppercase italic">BA-NA-NA? 어디에 있어?</h3>
-                <p className="text-gray-500 font-bold">근처의 완벽한 카공 명당을 찾으려면 위치 정보가 필요해!</p>
-              </div>
-              <div className="flex flex-col gap-3">
-                <button 
-                  onClick={requestLocation}
-                  className="minion-button-blue flex items-center justify-center space-x-2"
-                >
-                  <ShieldCheck className="w-5 h-5" />
-                  <span>동의하고 시작하기</span>
-                </button>
-                <button 
-                  onClick={() => setShowLocationPrompt(false)}
-                  className="text-xs font-black text-gray-400 uppercase tracking-widest hover:text-minion-blue transition-colors"
-                >
-                  나중에 할게 (POOPAYE)
-                </button>
-              </div>
-            </div>
+            <Logo size={110} />
           </motion.div>
-        )}
-      </AnimatePresence>
-
-      <header className="text-center py-16 space-y-4">
-        <motion.div 
-          animate={{ rotate: [0, 10, -10, 0] }}
-          transition={{ repeat: Infinity, duration: 4 }}
-          className="mx-auto flex items-center justify-center"
-        >
-          <Logo size={100} />
-        </motion.div>
-        <h1 className="text-5xl font-black text-minion-dark uppercase tracking-tighter">
-          카공<span className="text-minion-blue">메이트</span>
-        </h1>
-        <p className="text-lg text-gray-500 font-bold max-w-md mx-auto">
-          미니언즈와 함께 나만의 완벽한 카공 명당을 찾아보세요!
-        </p>
+          <div className="space-y-3">
+            <p className="text-4xl sm:text-6xl font-black tracking-[0.18em] text-minion-blue uppercase">Manual Bite</p>
+            <h1 className="text-2xl sm:text-3xl font-black text-minion-dark uppercase tracking-tight">
+              사용설명서를
+              <span className="text-minion-blue"> 한입에 요약</span>
+            </h1>
+            <p className="text-lg text-gray-500 font-bold max-w-xl mx-auto">
+              스캔하거나 업로드하면 핵심 체크리스트, 제품별 템플릿, 꼭 알아야 할 주의사항만 빠르게 정리해요.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs font-black text-gray-400 uppercase">
+            <Sparkles className="w-4 h-4" />
+            <span>이미지/데이터시트 업로드 지원</span>
+          </div>
+        </div>
       </header>
 
-      <div className="sticky top-20 z-40 bg-minion-light/80 backdrop-blur-md py-4 mb-12">
-        <div className="flex flex-col sm:flex-row gap-3 max-w-3xl mx-auto">
-          <div className="relative flex-1 group">
-            <div className="absolute left-5 top-1/2 -translate-y-1/2 z-10">
-              <Search className="text-minion-dark w-6 h-6 opacity-40 group-focus-within:opacity-100 group-focus-within:text-minion-blue transition-all" />
-            </div>
-            <input
-              type="text"
-              placeholder="강남역 조용한 카페..."
-              className="minion-input pl-14 text-base sm:text-lg"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleAiSearch()}
-            />
+      <section className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-8 mb-16">
+        <div className="minion-card p-8 space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl sm:text-3xl font-black text-minion-dark uppercase">입력 방식</h2>
+            <div className="minion-badge">Multi</div>
           </div>
-          <button 
-            onClick={handleAiSearch}
-            disabled={aiLoading}
-            className="minion-button-blue flex items-center justify-center space-x-2 disabled:opacity-50 whitespace-nowrap px-8"
-          >
-            {aiLoading ? (
-              <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1 }} className="w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
-            ) : (
-              <Sparkles className="w-5 h-5" />
-            )}
-            <span className="font-bold">AI 검색</span>
-          </button>
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {aiResult && (
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className="mb-16 bg-white border-4 border-minion-blue rounded-[2.5rem] p-8 shadow-[8px_8px_0px_0px_rgba(0,115,207,1)] space-y-8"
-          >
-            <div className="flex items-center justify-between border-b-4 border-dashed border-minion-blue/20 pb-4">
-              <div className="flex items-center space-x-3 text-minion-blue">
-                <Sparkles className="w-6 h-6" />
-                <h3 className="text-3xl font-black uppercase">AI 미니언의 발견!</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-5 rounded-2xl border-4 border-minion-dark bg-white space-y-3">
+              <div className="w-12 h-12 rounded-full bg-minion-yellow border-4 border-minion-dark flex items-center justify-center">
+                <Camera className="w-5 h-5 text-minion-dark" />
               </div>
-              <button 
-                onClick={() => setAiResult(null)}
-                className="text-xs font-black text-minion-blue hover:underline uppercase"
+              <div>
+                <h3 className="text-lg font-black text-minion-dark">카메라 스캔</h3>
+                <p className="text-sm text-gray-500 font-bold">실시간 촬영으로 빠르게 요약</p>
+              </div>
+              <button
+                onClick={() => {
+                  setScanMode('scanning');
+                  cameraInputRef.current?.click();
+                }}
+                className="minion-button-blue w-full !py-2"
               >
-                닫기 (POOPAYE!)
+                스캔 켜기
               </button>
             </div>
-            
-            <div className="bg-blue-50 p-6 rounded-3xl border-2 border-minion-blue/20 relative">
-              <div className="absolute -top-3 -left-3 text-2xl">📢</div>
-              <p className="text-lg font-bold text-gray-700 leading-relaxed">
-                {aiResult.narrative}
+            <div className="p-5 rounded-2xl border-4 border-minion-dark bg-white space-y-3">
+              <div className="w-12 h-12 rounded-full bg-minion-yellow border-4 border-minion-dark flex items-center justify-center">
+                <Image className="w-5 h-5 text-minion-dark" />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-minion-dark">이미지 업로드</h3>
+                <p className="text-sm text-gray-500 font-bold">갤러리/캡처도 지원</p>
+              </div>
+              <button
+                onClick={() => imageInputRef.current?.click()}
+                className="minion-button-blue w-full !py-2"
+              >
+                사진 올리기
+              </button>
+            </div>
+            <div className="p-5 rounded-2xl border-4 border-minion-dark bg-white space-y-3 sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-full bg-minion-yellow border-4 border-minion-dark flex items-center justify-center">
+                  <FileText className="w-5 h-5 text-minion-dark" />
+                </div>
+                <div className="minion-badge">PDF</div>
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-minion-dark">데이터시트/PDF 업로드</h3>
+                <p className="text-sm text-gray-500 font-bold">제품 스펙과 안전 정보를 자동 추출</p>
+              </div>
+              <button
+                onClick={() => pdfInputRef.current?.click()}
+                className="minion-button-yellow w-full !py-2"
+              >
+                데이터시트 올리기
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-[1.5rem] border-4 border-minion-dark bg-white p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-minion-dark uppercase">업로드 상태</h3>
+              {selectedFile ? (
+                <button onClick={resetUpload} className="text-xs font-black text-minion-blue uppercase">
+                  초기화
+                </button>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-minion-dark/40 p-4 bg-minion-light">
+              {previewUrl ? (
+                <img src={previewUrl} alt="preview" className="w-16 h-16 rounded-xl object-cover border-2 border-minion-dark" />
+              ) : (
+                <div className="w-16 h-16 rounded-xl border-2 border-minion-dark/40 bg-white flex items-center justify-center">
+                  <FileUp className="w-6 h-6 text-minion-blue" />
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-black text-minion-dark">
+                  {selectedFile ? selectedFile.name : '파일을 올려주세요'}
+                </p>
+                <p className="text-xs font-bold text-gray-500">
+                  {selectedFile ? `${Math.round(selectedFile.size / 1024)}KB` : 'JPG, PNG, PDF 지원'}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className={`rounded-xl border-2 border-minion-dark p-3 ${scanMode === 'scanning' ? 'bg-minion-yellow' : 'bg-white'}`}>
+                <p className="text-xs font-black uppercase text-minion-dark">스캔 대기</p>
+                <p className="text-[11px] font-bold text-gray-500">카메라 입력 감지</p>
+              </div>
+              <div className={`rounded-xl border-2 border-minion-dark p-3 ${scanMode === 'extracting' ? 'bg-minion-yellow' : 'bg-white'}`}>
+                <p className="text-xs font-black uppercase text-minion-dark">텍스트 추출</p>
+                <p className="text-[11px] font-bold text-gray-500">OCR 분석 진행</p>
+              </div>
+              <div className={`rounded-xl border-2 border-minion-dark p-3 ${scanMode === 'idle' ? 'bg-minion-yellow' : 'bg-white'}`}>
+                <p className="text-xs font-black uppercase text-minion-dark">요약 준비</p>
+                <p className="text-[11px] font-bold text-gray-500">핵심 정리 대기</p>
+              </div>
+            </div>
+            {analysisLoading ? (
+              <div className="flex items-center gap-2 text-sm font-bold text-minion-blue">
+                <Sparkles className="w-4 h-4" />
+                요약을 만들고 있어요...
+              </div>
+            ) : null}
+            {analysisError ? (
+              <p className="text-sm font-bold text-red-500">{analysisError}</p>
+            ) : null}
+          </div>
+
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleInputChange}
+            className="hidden"
+          />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleInputChange}
+            className="hidden"
+          />
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept="application/pdf"
+            onChange={handleInputChange}
+            className="hidden"
+          />
+        </div>
+
+        <div className="minion-card p-8 space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl sm:text-3xl font-black text-minion-dark uppercase">요약 미리보기</h2>
+            <div className="minion-badge">Core</div>
+          </div>
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl border-4 border-minion-dark bg-white">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-minion-blue font-black uppercase text-sm">
+                  <Sparkles className="w-4 h-4" />
+                  제품 요약
+                </div>
+                {analysis?.template ? <span className="minion-badge">{analysis.template}</span> : null}
+              </div>
+              <p className="mt-2 text-lg font-black text-minion-dark">
+                {analysis?.productName || 'Manual Bite 결과'}
+              </p>
+              <p className="mt-2 text-sm font-bold text-gray-600">
+                {analysis?.summary || '버튼 몇 개만 기억하면 바로 사용할 수 있어요.'}
               </p>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {aiResult.cafes.map((liveCafe, i) => (
-                <div key={i} className="p-6 bg-gray-50 rounded-[2rem] border-4 border-minion-dark flex flex-col justify-between hover:bg-white transition-colors">
-                  <div className="space-y-4 mb-6">
-                    <div className="flex justify-between items-start">
-                      <h4 className="text-xl font-black text-minion-dark uppercase leading-tight">{liveCafe.name}</h4>
-                      <div className="minion-badge shrink-0">NEW</div>
-                    </div>
-                    <p className="text-xs text-gray-400 font-bold flex items-center">
-                      <MapPin className="w-3 h-3 mr-1" />
-                      {liveCafe.address}
-                    </p>
-                    
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="flex items-center space-x-2 bg-white px-3 py-2 rounded-xl border-2 border-gray-100">
-                        <Battery className="w-4 h-4 text-minion-blue" />
-                        <span className="text-[10px] font-black text-minion-dark uppercase">
-                          콘센트: {liveCafe.estimatedScores.outlets === 1 ? '부족' : liveCafe.estimatedScores.outlets === 2 ? '보통' : '충분'}
-                        </span>
-                      </div>
-                      <div className="flex items-center space-x-2 bg-white px-3 py-2 rounded-xl border-2 border-gray-100">
-                        <Users className="w-4 h-4 text-minion-blue" />
-                        <span className="text-[10px] font-black text-minion-dark uppercase">
-                          좌석: {liveCafe.estimatedScores.seats === 1 ? '적음' : liveCafe.estimatedScores.seats === 2 ? '보통' : '많음'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <p className="text-sm font-bold text-minion-blue bg-white p-3 rounded-xl border-2 border-minion-blue/10">
-                      "{liveCafe.aiSummary}"
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => quickAddCafe(liveCafe)}
-                    disabled={addingCafe === liveCafe.name}
-                    className="w-full py-3 bg-minion-yellow text-minion-dark border-4 border-minion-dark rounded-2xl font-black text-sm uppercase hover:bg-yellow-400 transition-all flex items-center justify-center space-x-2 shadow-[3px_3px_0px_0px_rgba(51,51,51,1)] active:shadow-none active:translate-x-0.5 active:translate-y-0.5"
-                  >
-                    {addingCafe === liveCafe.name ? (
-                      <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1 }} className="w-5 h-5 border-3 border-minion-dark border-t-transparent rounded-full" />
-                    ) : (
-                      <>
-                        <Plus className="w-5 h-5" />
-                        <span>내 리스트에 추가!</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              ))}
+            <div className="p-4 rounded-2xl border-4 border-minion-dark bg-white">
+              <div className="flex items-center gap-2 text-minion-blue font-black uppercase text-sm">
+                <ListChecks className="w-4 h-4" />
+                체크리스트
+              </div>
+              <ul className="mt-3 space-y-2 text-sm font-bold text-gray-600">
+                {(analysis?.checklist?.length ? analysis.checklist : [
+                  '전원 케이블 완전히 연결',
+                  '처음 사용 전 10분 예열',
+                  '물탱크 최대선까지만 채우기',
+                ]).map((item, index) => (
+                  <li key={`${item}-${index}`} className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-minion-blue mt-0.5" />{item}
+                  </li>
+                ))}
+              </ul>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <div className="p-4 rounded-2xl border-4 border-minion-dark bg-yellow-50">
+              <div className="flex items-center gap-2 text-minion-dark font-black uppercase text-sm">
+                <AlertTriangle className="w-4 h-4" />
+                꼭 주의!
+              </div>
+              <div className="mt-2 space-y-2 text-sm font-bold text-gray-600">
+                {(analysis?.warnings?.length ? analysis.warnings : [
+                  '가열 중 뚜껑을 열지 말 것',
+                  '전원 차단 후 최소 3분 대기',
+                ]).map((item, index) => (
+                  <p key={`${item}-${index}`} className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-minion-dark mt-0.5" />{item}
+                  </p>
+                ))}
+              </div>
+            </div>
+            <div className="p-4 rounded-2xl border-4 border-minion-dark bg-white space-y-4">
+              <div className="flex items-center gap-2 text-minion-blue font-black uppercase text-sm">
+                <Layers className="w-4 h-4" />
+                데이터시트 상세
+              </div>
+              <div className="grid grid-cols-1 gap-3 text-sm font-bold text-gray-600">
+                <div>
+                  <p className="text-xs font-black uppercase text-minion-dark">핵심 스펙</p>
+                  <ul className="mt-2 space-y-1">
+                    {(analysis?.specsDetailed?.length ? analysis.specsDetailed : analysis?.specs?.length ? analysis.specs : ['전압/전류/온도 범위를 확인하세요.']).map((item, index) => (
+                      <li key={`spec-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-xs font-black uppercase text-minion-dark">사용/동작</p>
+                  <ul className="mt-2 space-y-1">
+                    {(analysis?.usage?.length ? analysis.usage : ['동작 조건과 권장 회로를 확인하세요.']).map((item, index) => (
+                      <li key={`use-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-xs font-black uppercase text-minion-dark">유지보수</p>
+                  <ul className="mt-2 space-y-1">
+                    {(analysis?.maintenance?.length ? analysis.maintenance : ['정기 점검 항목을 기록하세요.']).map((item, index) => (
+                      <li key={`maint-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-xs font-black uppercase text-minion-dark">문제 해결</p>
+                  <ul className="mt-2 space-y-1">
+                    {(analysis?.troubleshooting?.length ? analysis.troubleshooting : ['이상 증상과 대응 방법을 정리하세요.']).map((item, index) => (
+                      <li key={`trouble-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-xs font-black uppercase text-minion-dark">추가 상세</p>
+                  <ul className="mt-2 space-y-1">
+                    {(analysis?.detailedNotes?.length ? analysis.detailedNotes : ['필수 참고 표/도면/조건을 요약합니다.']).map((item, index) => (
+                      <li key={`detail-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <div className="space-y-8">
-        <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-black text-minion-dark uppercase">
-            {user ? "나의 카페 리스트" : "추천 카페 리스트"}
-          </h2>
-          <div className="text-xs font-black text-gray-400 uppercase tracking-widest">
-            {filteredCafes.length} {user ? "SAVED" : "FOUND"}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="minion-card p-8 space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl sm:text-3xl font-black text-minion-dark uppercase">그림 요약</h2>
+            <div className="minion-badge">Visual</div>
+          </div>
+          <div className="grid grid-cols-1 gap-4">
+            <div className="rounded-2xl border-4 border-minion-dark bg-white p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-minion-dark uppercase">회로 미리보기</h3>
+                <span className="minion-badge">{analysis?.circuitType || '기본'}</span>
+              </div>
+              <div className="w-full rounded-xl bg-minion-light border-2 border-dashed border-minion-dark flex items-center justify-center">
+                {renderCircuitPreview(analysis?.circuitType)}
+              </div>
+              <p className="text-xs font-bold text-gray-500">
+                {analysis?.circuitSummary || '데이터시트에 기반한 대표 회로 흐름을 표시합니다.'}
+              </p>
+            </div>
+            <div className="rounded-2xl border-4 border-minion-dark bg-white p-4 space-y-3">
+              <div className="flex items-center gap-2 text-minion-blue font-black uppercase text-sm">
+                <ShieldAlert className="w-4 h-4" />
+                회로 동작 요약
+              </div>
+              <ul className="text-xs font-bold text-gray-600 space-y-2">
+                {(analysis?.circuitHowItWorks?.length ? analysis.circuitHowItWorks : [
+                  '입력 신호가 조건 범위를 만족하면 동작이 시작됩니다.',
+                  '출력은 데이터시트 권장 전원/부하 기준으로 계산합니다.',
+                ]).map((item, index) => (
+                  <li key={`circuit-${index}`}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-2xl border-4 border-minion-dark bg-white p-4 space-y-3">
+              <div className="flex items-center gap-2 text-minion-blue font-black uppercase text-sm">
+                <FileText className="w-4 h-4" />
+                시각 요약 포인트
+              </div>
+              <ul className="text-xs font-bold text-gray-600 space-y-2">
+                {(analysis?.visualHints?.length ? analysis.visualHints : [
+                  '전원/신호/접지 흐름을 순서대로 표시',
+                  '필수 보호 소자 위치 강조',
+                ]).map((item, index) => (
+                  <li key={`visual-${index}`}>{item}</li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredCafes.map((cafe, index) => (
-            <motion.div
-              key={cafe.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
-            >
-              <Link to={`/cafe/${cafe.id}`} className="block group">
-                <div className="minion-card overflow-hidden h-full flex flex-col">
-                  <div className="relative h-48 bg-gray-100">
-                    <img 
-                      src={`https://picsum.photos/seed/${cafe.id}/600/400`} 
-                      alt={cafe.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="absolute top-3 right-3 bg-minion-yellow border-2 border-minion-dark px-3 py-1 rounded-full flex items-center space-x-1 shadow-[2px_2px_0px_0px_rgba(51,51,51,1)]">
-                      <Star className="w-4 h-4 text-minion-dark fill-minion-dark" />
-                      <span className="text-sm font-black text-minion-dark">{cafe.studyScore}</span>
-                    </div>
-                  </div>
-                  
-                  <div className="p-6 space-y-4 flex-1 flex flex-col">
-                    <div>
-                      <h3 className="text-xl font-black text-minion-dark group-hover:text-minion-blue transition-colors uppercase italic leading-tight">{cafe.name}</h3>
-                      <p className="text-xs text-gray-400 font-bold mt-1 truncate">{cafe.address}</p>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="flex flex-col items-center p-2 bg-gray-50 rounded-xl border-2 border-gray-100">
-                        <Volume2 className="w-4 h-4 text-gray-400 mb-1" />
-                        <span className="text-[8px] text-gray-400 uppercase font-black">소음</span>
-                        <span className="text-xs font-black text-minion-dark">
-                          {cafe.avgNoise === 1 ? '조용' : cafe.avgNoise === 2 ? '보통' : '시끌'}
-                        </span>
-                      </div>
-                      <div className="flex flex-col items-center p-2 bg-gray-50 rounded-xl border-2 border-gray-100">
-                        <Cake className="w-4 h-4 text-gray-400 mb-1" />
-                        <span className="text-[8px] text-gray-400 uppercase font-black">디저트</span>
-                        <span className="text-xs font-black text-minion-dark">
-                          {cafe.avgDessert === 1 ? '별로' : cafe.avgDessert === 2 ? '보통' : '꿀맛'}
-                        </span>
-                      </div>
-                      <div className="flex flex-col items-center p-2 bg-gray-50 rounded-xl border-2 border-gray-100">
-                        <CoffeeIcon className="w-4 h-4 text-gray-400 mb-1" />
-                        <span className="text-[8px] text-gray-400 uppercase font-black">음료</span>
-                        <span className="text-xs font-black text-minion-dark">
-                          {cafe.avgDrink === 1 ? '별로' : cafe.avgDrink === 2 ? '보통' : '꿀맛'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-
-        {filteredCafes.length === 0 && !aiLoading && (
-          <div className="text-center py-20 bg-white border-4 border-dashed border-gray-200 rounded-[3rem]">
-            <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Search className="w-10 h-10 text-gray-200" />
-            </div>
-            <h3 className="text-2xl font-black text-gray-300 uppercase italic">리스트가 비어있어!</h3>
-            <p className="text-gray-400 font-bold mt-2">위의 검색창에서 카페를 찾아 내 리스트에 추가해봐!</p>
+        <div className="minion-card p-8 space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl sm:text-3xl font-black text-minion-dark uppercase">Manual Bite Flow</h2>
+            <div className="minion-badge">3-STEP</div>
           </div>
-        )}
-      </div>
+          <div className="space-y-4">
+            <div className="flex items-center gap-4 p-4 rounded-2xl border-4 border-minion-dark bg-white">
+              <div className="w-10 h-10 rounded-full bg-minion-yellow border-4 border-minion-dark flex items-center justify-center font-black">1</div>
+              <div>
+                <p className="text-sm font-black text-minion-dark uppercase">스캔/업로드</p>
+                <p className="text-xs font-bold text-gray-500">사진, PDF, 데이터시트 모두 지원</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 p-4 rounded-2xl border-4 border-minion-dark bg-white">
+              <div className="w-10 h-10 rounded-full bg-minion-yellow border-4 border-minion-dark flex items-center justify-center font-black">2</div>
+              <div>
+                <p className="text-sm font-black text-minion-dark uppercase">핵심 요약</p>
+                <p className="text-xs font-bold text-gray-500">체크리스트 + 제품별 템플릿 자동 생성</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 p-4 rounded-2xl border-4 border-minion-dark bg-white">
+              <div className="w-10 h-10 rounded-full bg-minion-yellow border-4 border-minion-dark flex items-center justify-center font-black">3</div>
+              <div>
+                <p className="text-sm font-black text-minion-dark uppercase">주의사항 강조</p>
+                <p className="text-xs font-bold text-gray-500">놓치기 쉬운 경고를 최상단에 배치</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </motion.div>
   );
 }

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Coffee, User, LogIn, LogOut, MapPin, Sparkles } from 'lucide-react';
+import { User, LogIn, LogOut, Sparkles } from 'lucide-react';
 import { UserProfile } from '../types';
 import { logout } from '../firebase';
 import { Logo } from './Logo';
@@ -22,11 +22,11 @@ export default function Navbar({ user }: NavbarProps) {
         <div className="flex items-center space-x-6">
           <Link to="/" className="flex items-center space-x-3 group">
             <Logo size={40} className="group-hover:rotate-12 transition-transform" />
-            <span className="text-xl font-black text-minion-dark uppercase tracking-tighter">카공메이트</span>
+            <span className="text-xl font-black text-minion-dark uppercase tracking-tighter">Manual Bite</span>
           </Link>
           <Link to="/brand" className="hidden md:flex items-center space-x-1 text-xs font-black text-minion-dark/60 hover:text-minion-blue uppercase transition-colors">
             <Sparkles className="w-3 h-3" />
-            <span>브랜드</span>
+            <span>소개</span>
           </Link>
         </div>
 

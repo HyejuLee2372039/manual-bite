@@ -1,17 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
-  --color-minion-yellow: #FCE029;
-  --color-minion-blue: #0073CF;
-  --color-minion-dark: #333333;
-  --color-minion-light: #F9F9F9;
+  --font-sans: "Space Grotesk", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
+  --color-minion-yellow: #ffc1c7;
+  --color-minion-blue: #ff7a8a;
+  --color-minion-dark: #2b0f18;
+  --color-minion-light: #fff5f7;
 }
 
 @layer base {
   body {
-    @apply bg-minion-light text-minion-dark font-sans antialiased;
+    @apply text-minion-dark font-sans antialiased;
+    background: #fff5f7;
+    min-height: 100vh;
   }
   h1, h2, h3, h4 {
     @apply font-sans font-extrabold tracking-tight;
@@ -19,21 +21,29 @@
 }
 
 .minion-card {
-  @apply bg-white rounded-[1.5rem] border-4 border-minion-dark shadow-[6px_6px_0px_0px_rgba(51,51,51,1)] transition-all hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none;
+  @apply rounded-[1.5rem] border-2 border-minion-dark transition-all hover:-translate-y-0.5;
+  background: #fff9fa;
+  box-shadow: 0 12px 30px rgba(43, 15, 24, 0.12);
 }
 
 .minion-button-yellow {
-  @apply bg-minion-yellow text-minion-dark font-extrabold py-3 px-8 rounded-full border-4 border-minion-dark shadow-[4px_4px_0px_0px_rgba(51,51,51,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all uppercase text-sm;
+  @apply text-minion-dark font-extrabold py-3 px-8 rounded-full border-2 border-minion-dark transition-all uppercase text-sm;
+  background: #ff9aa6;
+  box-shadow: 0 6px 0 rgba(43, 15, 24, 0.75);
 }
 
 .minion-button-blue {
-  @apply bg-minion-blue text-white font-extrabold py-3 px-8 rounded-full border-4 border-minion-dark shadow-[4px_4px_0px_0px_rgba(51,51,51,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all uppercase text-sm;
+  @apply text-white font-extrabold py-3 px-8 rounded-full border-2 border-minion-dark transition-all uppercase text-sm;
+  background: #ff6f85;
+  box-shadow: 0 6px 0 rgba(43, 15, 24, 0.75);
 }
 
 .minion-input {
-  @apply w-full p-4 bg-white border-4 border-minion-dark rounded-2xl outline-none focus:ring-4 focus:ring-minion-yellow transition-all font-bold text-lg;
+  @apply w-full p-4 bg-white/90 border-2 border-minion-dark rounded-2xl outline-none transition-all font-bold text-lg;
+  box-shadow: inset 0 0 0 2px rgba(43, 15, 24, 0.08);
 }
 
 .minion-badge {
-  @apply px-3 py-1 bg-minion-yellow border-2 border-minion-dark rounded-full text-[10px] font-black uppercase;
+  @apply px-3 py-1 border-2 border-minion-dark rounded-full text-[10px] font-black uppercase;
+  background: #ffd2d8;
 }
